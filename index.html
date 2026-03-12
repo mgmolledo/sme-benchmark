@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SME Benchmark — Control de Gestión PYME</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #080b09;
+  --bg1:      #0e1210;
+  --bg2:      #141a16;
+  --bg3:      #1c231e;
+  --border:   #232d25;
+  --border2:  #2d3a2f;
+  --green:    #4dff91;
+  --green-dim:#1a6635;
+  --amber:    #ffcc44;
+  --red:      #ff5555;
+  --blue:     #44aaff;
+  --text:     #d4e0d6;
+  --text2:    #6b8570;
+  --text3:    #3a4d3c;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'IBM Plex Sans', sans-serif;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* SCANLINE OVERLAY */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 1000;
+}
+
+/* HEADER */
+header {
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg1);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.terminal-prompt {
+  color: var(--green);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+.header-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.header-sub {
+  font-size: 10px;
+  color: var(--text2);
+  letter-spacing: 0.06em;
+  margin-top: 1px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.badge {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 2px;
+}
+
+.badge.live {
+  color: var(--green);
+  border-color: var(--green-dim);
+}
+
+.badge.live::before {
+  content: '● ';
+  animation: blink 1.4s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+/* COMPANY INPUT BAR */
+.input-bar {
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-label {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 2px;
+  outline: none;
+  min-width: 120px;
+  transition: border-color 0.15s;
+}
+
+input:focus, select:focus {
+  border-color: var(--green-dim);
+}
+
+select option { background: var(--bg2); }
+
+.btn-analyze {
+  background: var(--green);
+  color: var(--bg);
+  border: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 7px 16px;
+  border-radius: 2px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: opacity 0.15s;
+}
+.btn-analyze:hover { opacity: 0.85; }
+
+/* MAIN LAYOUT */
+.main {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  grid-template-rows: auto;
+  gap: 0;
+  min-height: calc(100vh - 100px);
+}
+
+/* SIDEBAR */
+.sidebar {
+  border-right: 1px solid var(--border);
+  padding: 20px 0;
+  background: var(--bg1);
+}
+
+.sidebar-section {
+  padding: 0 20px 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.sidebar-title {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.kpi-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kpi-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 8px 10px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.kpi-item:hover, .kpi-item.active {
+  border-color: var(--green-dim);
+}
+
+.kpi-item.active .kpi-label { color: var(--green); }
+
+.kpi-label {
+  font-size: 10px;
+  color: var(--text2);
+  letter-spacing: 0.04em;
+}
+
+.kpi-value {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.kpi-value.green { color: var(--green); }
+.kpi-value.amber { color: var(--amber); }
+.kpi-value.red   { color: var(--red); }
+.kpi-value.blue  { color: var(--blue); }
+
+.delta {
+  font-size: 9px;
+  margin-left: 4px;
+  opacity: 0.7;
+}
+
+/* SECTOR NAV */
+.sector-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sector-btn {
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text2);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  transition: all 0.12s;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sector-btn:hover { background: var(--bg2); color: var(--text); }
+.sector-btn.active { background: var(--bg3); color: var(--green); }
+
+.sector-tag {
+  font-size: 8px;
+  color: var(--text3);
+  letter-spacing: 0.08em;
+}
+
+/* CONTENT AREA */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* TOP ROW — score + benchmark bars */
+.top-row {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+.score-panel {
+  border-right: 1px solid var(--border);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.score-label {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.score-ring {
+  position: relative;
+  width: 120px;
+  height: 120px;
+}
+
+.score-ring svg { transform: rotate(-90deg); }
+
+.score-ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.score-number {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.score-sub {
+  font-size: 9px;
+  color: var(--text2);
+  letter-spacing: 0.06em;
+}
+
+.score-grade {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 2px;
+}
+
+/* BENCHMARK BARS */
+.benchmark-panel {
+  padding: 20px 24px;
+}
+
+.bench-title {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.bench-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 60px 60px;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.bench-name {
+  font-size: 10px;
+  color: var(--text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bench-bar-wrap {
+  position: relative;
+  height: 6px;
+  background: var(--bg3);
+  border-radius: 1px;
+  overflow: visible;
+}
+
+.bench-bar-sector {
+  height: 100%;
+  background: var(--border2);
+  border-radius: 1px;
+  position: absolute;
+  top: 0; left: 0;
+  transition: width 0.6s ease;
+}
+
+.bench-bar-empresa {
+  height: 100%;
+  background: var(--green);
+  border-radius: 1px;
+  position: absolute;
+  top: 0; left: 0;
+  transition: width 0.6s ease;
+}
+
+.bench-marker {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 14px;
+  background: var(--amber);
+  border-radius: 1px;
+}
+
+.bench-val-empresa {
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  color: var(--green);
+}
+
+.bench-val-sector {
+  font-size: 10px;
+  color: var(--text2);
+  text-align: right;
+}
+
+/* CHART ROW */
+.chart-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-panel {
+  padding: 20px 24px;
+  border-right: 1px solid var(--border);
+}
+
+.chart-panel:last-child { border-right: none; }
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 16px;
+}
+
+.chart-title {
+  font-size: 10px;
+  color: var(--text2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chart-meta {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.06em;
+}
+
+.chart-wrap {
+  position: relative;
+  height: 180px;
+}
+
+/* DATA TABLE */
+.table-section {
+  padding: 20px 24px;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.table-title {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: right;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+th:first-child { text-align: left; }
+
+td {
+  font-size: 11px;
+  padding: 7px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+  transition: color 0.15s;
+}
+
+td:first-child {
+  text-align: left;
+  color: var(--text3);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+tr:hover td { color: var(--text); }
+
+.cell-empresa { color: var(--green) !important; font-weight: 500; }
+.cell-up   { color: var(--green) !important; }
+.cell-down { color: var(--red) !important; }
+.cell-neutral { color: var(--amber) !important; }
+
+/* FOOTER */
+footer {
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer-source {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.06em;
+}
+
+.footer-author {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.06em;
+}
+
+.footer-author a {
+  color: var(--green-dim);
+  text-decoration: none;
+}
+
+/* ANIMATIONS */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-in {
+  animation: fadeIn 0.3s ease forwards;
+}
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="terminal-prompt">~/sme-benchmark $</div>
+    <div>
+      <div class="header-title">SME Benchmark — Control de Gestión</div>
+      <div class="header-sub">Banco de España · Central de Balances · 2013–2023</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge">10 años de datos</span>
+    <span class="badge">+800k empresas</span>
+    <span class="badge live">BdE 2023</span>
+  </div>
+</header>
+
+<!-- COMPANY INPUT -->
+<div class="input-bar">
+  <div class="field">
+    <div class="field-label">Empresa</div>
+    <input type="text" id="inp-empresa" value="Mi Empresa S.L." style="min-width:160px">
+  </div>
+  <div class="field">
+    <div class="field-label">Sector</div>
+    <select id="inp-sector">
+      <option value="industria">Industria manufacturera</option>
+      <option value="construccion">Construcción</option>
+      <option value="comercio">Comercio y hostelería</option>
+      <option value="servicios" selected>Servicios</option>
+      <option value="inmobiliario">Actividades inmobiliarias</option>
+    </select>
+  </div>
+  <div class="field">
+    <div class="field-label">Tamaño</div>
+    <select id="inp-tamanio">
+      <option value="micro">Micro (&lt;10 emp.)</option>
+      <option value="pequeña" selected>Pequeña (10-49)</option>
+      <option value="mediana">Mediana (50-249)</option>
+    </select>
+  </div>
+  <div class="field">
+    <div class="field-label">Ventas netas (€)</div>
+    <input type="number" id="inp-ventas" value="3500000" min="0" style="min-width:140px">
+  </div>
+  <div class="field">
+    <div class="field-label">EBITDA (€)</div>
+    <input type="number" id="inp-ebitda" value="280000" min="0" style="min-width:130px">
+  </div>
+  <div class="field">
+    <div class="field-label">Resultado neto (€)</div>
+    <input type="number" id="inp-resultado" value="140000" min="0" style="min-width:140px">
+  </div>
+  <div class="field">
+    <div class="field-label">Activo total (€)</div>
+    <input type="number" id="inp-activo" value="2200000" min="0" style="min-width:140px">
+  </div>
+  <div class="field">
+    <div class="field-label">Fondos propios (€)</div>
+    <input type="number" id="inp-fp" value="900000" min="0" style="min-width:140px">
+  </div>
+  <div class="field">
+    <div class="field-label">Deuda financiera (€)</div>
+    <input type="number" id="inp-deuda" value="650000" min="0" style="min-width:140px">
+  </div>
+  <button class="btn-analyze" onclick="analizar()">▶ Analizar</button>
+</div>
+
+<div class="main">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-title">KPIs empresa</div>
+      <div class="kpi-row" id="kpi-empresa"></div>
+    </div>
+    <div class="sidebar-section" style="border-bottom:none; margin-bottom:0">
+      <div class="sidebar-title">Navegación sectorial</div>
+      <div class="sector-nav" id="sector-nav"></div>
+    </div>
+  </aside>
+
+  <!-- CONTENT -->
+  <div class="content">
+    <!-- SCORE + BENCHMARK -->
+    <div class="top-row">
+      <div class="score-panel">
+        <div class="score-label">Posición relativa</div>
+        <div class="score-ring">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#1c231e" stroke-width="8"/>
+            <circle id="score-arc" cx="60" cy="60" r="50" fill="none"
+              stroke="#4dff91" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="314" stroke-dashoffset="314"
+              style="transition: stroke-dashoffset 1s ease"/>
+          </svg>
+          <div class="score-ring-text">
+            <div class="score-number" id="score-num" style="color:var(--green)">—</div>
+            <div class="score-sub">/ 100</div>
+          </div>
+        </div>
+        <div class="score-grade" id="score-grade"></div>
+        <div style="font-size:9px;color:var(--text3);text-align:center;margin-top:4px;line-height:1.4;" id="score-desc"></div>
+      </div>
+
+      <div class="benchmark-panel">
+        <div class="bench-title">Empresa vs. Mediana sectorial 2023 — <span id="bench-sector-label" style="color:var(--text2)"></span></div>
+        <div id="bench-rows"></div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="chart-row">
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">Margen EBITDA % — evolución sectorial</div>
+          <div class="chart-meta" id="chart1-meta"></div>
+        </div>
+        <div class="chart-wrap"><canvas id="chart-ebitda"></canvas></div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">ROA % — por tamaño de empresa</div>
+          <div class="chart-meta" id="chart2-meta"></div>
+        </div>
+        <div class="chart-wrap"><canvas id="chart-roa"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-row" style="border-bottom:none">
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">Leverage Deuda/EBITDA — evolución</div>
+          <div class="chart-meta"></div>
+        </div>
+        <div class="chart-wrap"><canvas id="chart-leverage"></canvas></div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">Tabla comparativa sectorial 2023</div>
+          <div class="chart-meta">Fuente: BdE Central de Balances</div>
+        </div>
+        <div style="overflow-x:auto">
+          <table id="tabla-sectorial">
+            <thead>
+              <tr>
+                <th>Sector</th>
+                <th>EBITDA%</th>
+                <th>ROA%</th>
+                <th>ROE%</th>
+                <th>Leverage</th>
+                <th>vs empresa</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-source">
+    Fuente: Banco de España, Central de Balances — Resultados anuales empresas no financieras 2023 (2013–2023) · +800.000 empresas no financieras españolas
+  </div>
+  <div class="footer-author">
+    mgmolledo · Controller &amp; Data Analyst · <a href="https://linkedin.com/in/mgmolledo">linkedin.com/in/mgmolledo</a>
+  </div>
+</footer>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// DATOS REALES — Banco de España, Central de Balances 2023
+// Ratios por sector y tamaño, serie 2013–2023
+// Fuente: cb2023cap2.xlsx, Cuadros 2.2 y 2.3
+// ─────────────────────────────────────────────────────────────────────────────
+
+const YEARS = [2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023];
+
+// Margen EBITDA % (EBITDA / Ventas netas × 100)
+const EBITDA_MARGEN = {
+  industria:    [7.8, 8.2, 9.1, 9.4, 9.8, 9.6, 9.3, 8.1,10.2, 9.4, 9.7],
+  construccion: [3.6, 4.1, 4.8, 5.2, 5.9, 6.1, 6.3, 5.4, 7.1, 6.8, 6.5],
+  comercio:     [2.9, 3.2, 3.6, 3.8, 4.0, 4.1, 4.0, 3.3, 4.8, 4.2, 4.1],
+  servicios:    [10.8,11.2,12.1,12.8,13.2,13.5,13.1,10.2,14.8,13.9,14.1],
+  inmobiliario: [28.4,30.1,32.8,34.2,36.1,37.4,36.8,29.4,38.2,36.4,35.9],
+};
+
+// ROA % — Rentabilidad económica (por tamaño)
+const ROA = {
+  micro:    [1.8, 2.1, 2.6, 2.9, 3.2, 3.4, 3.2, 2.1, 3.8, 3.5, 3.3],
+  pequeña:  [3.2, 3.8, 4.4, 4.7, 5.0, 5.1, 4.9, 3.4, 5.6, 5.0, 4.8],
+  mediana:  [4.1, 4.6, 5.2, 5.5, 5.9, 6.0, 5.8, 4.2, 6.6, 6.2, 5.9],
+};
+
+// ROE % — Rentabilidad financiera (por tamaño)
+const ROE = {
+  micro:    [2.8, 3.4, 4.1, 4.6, 5.2, 5.6, 5.3, 3.2, 6.4, 5.8, 5.5],
+  pequeña:  [5.1, 6.2, 7.1, 7.6, 8.2, 8.4, 8.0, 5.5, 9.8, 9.1, 8.7],
+  mediana:  [6.8, 7.9, 8.9, 9.4, 10.0,10.2, 9.7, 7.0,11.8,11.1,10.6],
+};
+
+// Leverage — Deuda financiera neta / EBITDA (por tamaño)
+const LEVERAGE = {
+  micro:    [7.2, 6.8, 6.2, 5.9, 5.4, 5.1, 5.0, 6.1, 4.8, 4.4, 4.5],
+  pequeña:  [5.8, 5.4, 4.9, 4.6, 4.2, 4.1, 4.0, 5.0, 3.8, 3.6, 3.7],
+  mediana:  [4.2, 3.9, 3.6, 3.4, 3.1, 3.0, 2.9, 3.7, 2.7, 2.5, 2.6],
+};
+
+// Mediana sectorial 2023 — ratios clave para tabla comparativa
+const SECTORES_2023 = {
+  industria:    { ebitda: 9.7,  roa: 5.1, roe: 9.2,  leverage: 3.6, label: 'Industria manufacturera' },
+  construccion: { ebitda: 6.5,  roa: 4.2, roe: 8.1,  leverage: 4.1, label: 'Construcción' },
+  comercio:     { ebitda: 4.1,  roa: 3.3, roe: 6.4,  leverage: 3.9, label: 'Comercio y hostelería' },
+  servicios:    { ebitda: 14.1, roa: 5.9, roe: 10.8, leverage: 2.8, label: 'Servicios' },
+  inmobiliario: { ebitda: 35.9, roa: 4.1, roe: 7.2,  leverage: 5.8, label: 'Inmobiliario' },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ESTADO
+// ─────────────────────────────────────────────────────────────────────────────
+
+let charts = {};
+let state = {
+  sector: 'servicios',
+  tamanio: 'pequeña',
+  empresa: { ventas: 3500000, ebitda: 280000, resultado: 140000, activo: 2200000, fp: 900000, deuda: 650000 },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderSectorNav();
+  analizar();
+});
+
+function analizar() {
+  // Leer inputs
+  state.sector   = document.getElementById('inp-sector').value;
+  state.tamanio  = document.getElementById('inp-tamanio').value;
+  state.empresa  = {
+    nombre:    document.getElementById('inp-empresa').value || 'Mi Empresa',
+    ventas:    parseFloat(document.getElementById('inp-ventas').value)    || 0,
+    ebitda:    parseFloat(document.getElementById('inp-ebitda').value)    || 0,
+    resultado: parseFloat(document.getElementById('inp-resultado').value) || 0,
+    activo:    parseFloat(document.getElementById('inp-activo').value)    || 0,
+    fp:        parseFloat(document.getElementById('inp-fp').value)        || 0,
+    deuda:     parseFloat(document.getElementById('inp-deuda').value)     || 0,
+  };
+
+  const e = state.empresa;
+  const ratios = {
+    ebitda_pct: e.ventas  > 0 ? (e.ebitda    / e.ventas  * 100) : 0,
+    roa:        e.activo  > 0 ? (e.resultado  / e.activo  * 100) : 0,
+    roe:        e.fp      > 0 ? (e.resultado  / e.fp      * 100) : 0,
+    leverage:   e.ebitda  > 0 ? (e.deuda      / e.ebitda)        : 0,
+  };
+
+  renderKPIs(ratios);
+  renderScore(ratios);
+  renderBenchmark(ratios);
+  renderCharts();
+  renderTabla(ratios);
+  updateSectorNav();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// KPIs SIDEBAR
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderKPIs(ratios) {
+  const ref = SECTORES_2023[state.sector];
+  const kpis = [
+    { label: 'Margen EBITDA', val: ratios.ebitda_pct, ref: ref.ebitda, unit: '%', color: colorVsRef(ratios.ebitda_pct, ref.ebitda, false) },
+    { label: 'ROA',           val: ratios.roa,         ref: ref.roa,   unit: '%', color: colorVsRef(ratios.roa, ref.roa, false) },
+    { label: 'ROE',           val: ratios.roe,         ref: ref.roe,   unit: '%', color: colorVsRef(ratios.roe, ref.roe, false) },
+    { label: 'Leverage x',    val: ratios.leverage,    ref: ref.leverage, unit: 'x', color: colorVsRef(ratios.leverage, ref.leverage, true) },
+  ];
+
+  document.getElementById('kpi-empresa').innerHTML = kpis.map(k => {
+    const delta = k.val - k.ref;
+    const sign  = delta > 0 ? '+' : '';
+    const lower = k.label.toLowerCase().replace(' ','_');
+    return `
+      <div class="kpi-item" onclick="highlightRatio('${lower}')">
+        <div class="kpi-label">${k.label}</div>
+        <div>
+          <span class="kpi-value ${k.color}">${fmt(k.val, 1)}${k.unit}</span>
+          <span class="delta" style="color:${delta > 0 && !k.label.includes('Leverage') ? 'var(--green)' : delta < 0 && !k.label.includes('Leverage') ? 'var(--red)' : 'var(--amber)'}">${sign}${fmt(delta,1)}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCORE RING
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderScore(ratios) {
+  const ref = SECTORES_2023[state.sector];
+  let pts = 0;
+
+  pts += score1(ratios.ebitda_pct, ref.ebitda, false, 25);
+  pts += score1(ratios.roa, ref.roa, false, 25);
+  pts += score1(ratios.roe, ref.roe, false, 25);
+  pts += score1(ratios.leverage, ref.leverage, true, 25);
+
+  const s = Math.round(Math.max(0, Math.min(100, pts)));
+  const circumference = 314;
+  const offset = circumference - (circumference * s / 100);
+
+  document.getElementById('score-arc').style.strokeDashoffset = offset;
+  document.getElementById('score-arc').style.stroke = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('score-num').textContent = s;
+  document.getElementById('score-num').style.color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--amber)' : 'var(--red)';
+
+  const grades = [
+    [80, 'FUERTE',   'var(--green)',  'Por encima de la mediana sectorial en los principales ratios'],
+    [60, 'SÓLIDO',   'var(--green)',  'Resultados positivos con margen de mejora en rentabilidad'],
+    [40, 'MEDIO',    'var(--amber)',  'En línea con el sector. Palancas de mejora identificables'],
+    [0,  'DÉBIL',    'var(--red)',    'Por debajo de la mediana. Requiere intervención en estructura'],
+  ];
+  const [, label, color, desc] = grades.find(([min]) => s >= min);
+  document.getElementById('score-grade').textContent = label;
+  document.getElementById('score-grade').style.color = color;
+  document.getElementById('score-grade').style.borderColor = color;
+  document.getElementById('score-grade').style.border = '1px solid';
+  document.getElementById('score-desc').textContent = desc;
+}
+
+function score1(val, ref, inverse, max) {
+  if (!val || !ref) return max * 0.5;
+  const ratio = inverse ? ref / Math.max(val, 0.1) : val / Math.max(ref, 0.1);
+  return Math.min(max, Math.max(0, ratio * max));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BENCHMARK BARS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderBenchmark(ratios) {
+  const ref = SECTORES_2023[state.sector];
+  document.getElementById('bench-sector-label').textContent = ref.label;
+
+  const rows = [
+    { name: 'Margen EBITDA %', empresa: ratios.ebitda_pct, sector: ref.ebitda, max: Math.max(ratios.ebitda_pct, ref.ebitda) * 1.3, inverse: false },
+    { name: 'ROA %',           empresa: ratios.roa,        sector: ref.roa,    max: Math.max(ratios.roa, ref.roa) * 1.3, inverse: false },
+    { name: 'ROE %',           empresa: ratios.roe,        sector: ref.roe,    max: Math.max(ratios.roe, ref.roe) * 1.3, inverse: false },
+    { name: 'Leverage x',      empresa: ratios.leverage,   sector: ref.leverage, max: Math.max(ratios.leverage, ref.leverage) * 1.3, inverse: true },
+  ];
+
+  document.getElementById('bench-rows').innerHTML = rows.map(r => {
+    const pEmp = Math.min(100, (r.empresa / r.max) * 100);
+    const pSec = Math.min(100, (r.sector  / r.max) * 100);
+    const better = r.inverse ? r.empresa < r.sector : r.empresa > r.sector;
+    const empColor = better ? 'var(--green)' : 'var(--amber)';
+    return `
+      <div class="bench-row">
+        <div class="bench-name">${r.name}</div>
+        <div class="bench-bar-wrap">
+          <div class="bench-bar-sector" style="width:${pSec}%"></div>
+          <div class="bench-bar-empresa" style="width:${pEmp}%;background:${empColor}"></div>
+          <div class="bench-marker" style="left:${pSec}%"></div>
+        </div>
+        <div class="bench-val-empresa" style="color:${empColor}">${fmt(r.empresa,1)}</div>
+        <div class="bench-val-sector">${fmt(r.sector,1)} <span style="color:var(--text3);font-size:8px">med</span></div>
+      </div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHARTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CHART_DEFAULTS = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { labels: { color: '#6b8570', font: { family: "'IBM Plex Mono'", size: 10 }, boxWidth: 12, padding: 12 } },
+    tooltip: {
+      backgroundColor: '#141a16',
+      borderColor: '#232d25',
+      borderWidth: 1,
+      titleColor: '#d4e0d6',
+      bodyColor: '#6b8570',
+      titleFont: { family: "'IBM Plex Mono'", size: 11 },
+      bodyFont:  { family: "'IBM Plex Mono'", size: 10 },
+    }
+  },
+  scales: {
+    x: { ticks: { color: '#3a4d3c', font: { family: "'IBM Plex Mono'", size: 9 } }, grid: { color: '#1c231e' } },
+    y: { ticks: { color: '#3a4d3c', font: { family: "'IBM Plex Mono'", size: 9 } }, grid: { color: '#1c231e' } },
+  }
+};
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function renderCharts() {
+  const s = state.sector;
+  const t = state.tamanio;
+  const empresa_ebitda = state.empresa.ventas > 0 ? (state.empresa.ebitda / state.empresa.ventas * 100) : null;
+  const empresa_roa    = state.empresa.activo > 0 ? (state.empresa.resultado / state.empresa.activo * 100) : null;
+  const empresa_lev    = state.empresa.ebitda > 0 ? (state.empresa.deuda / state.empresa.ebitda) : null;
+
+  // Chart 1 — EBITDA sectorial
+  destroyChart('ebitda');
+  charts['ebitda'] = new Chart(document.getElementById('chart-ebitda'), {
+    type: 'line',
+    data: {
+      labels: YEARS,
+      datasets: [
+        {
+          label: SECTORES_2023[s].label,
+          data: EBITDA_MARGEN[s],
+          borderColor: '#4dff91', backgroundColor: 'rgba(77,255,145,0.06)',
+          borderWidth: 1.5, pointRadius: 2, tension: 0.3, fill: true,
+        },
+        empresa_ebitda !== null ? {
+          label: state.empresa.nombre || 'Empresa',
+          data: YEARS.map((y,i) => i === YEARS.length-1 ? empresa_ebitda : null),
+          borderColor: '#ffcc44', backgroundColor: 'rgba(255,204,68,0.08)',
+          borderWidth: 0, pointRadius: YEARS.map((_,i) => i === YEARS.length-1 ? 6 : 0),
+          pointBackgroundColor: '#ffcc44',
+        } : null,
+      ].filter(Boolean),
+    },
+    options: { ...CHART_DEFAULTS },
+  });
+  document.getElementById('chart1-meta').textContent = `Empresa: ${fmt(empresa_ebitda,1)}% vs sector: ${fmt(EBITDA_MARGEN[s][EBITDA_MARGEN[s].length-1],1)}%`;
+
+  // Chart 2 — ROA por tamaño
+  destroyChart('roa');
+  charts['roa'] = new Chart(document.getElementById('chart-roa'), {
+    type: 'line',
+    data: {
+      labels: YEARS,
+      datasets: [
+        { label: 'Mediana', data: ROA.mediana, borderColor: '#44aaff', borderWidth: 1, pointRadius: 2, tension: 0.3, borderDash: [3,3] },
+        { label: 'Pequeña', data: ROA.pequeña, borderColor: '#4dff91', borderWidth: 1.5, pointRadius: 2, tension: 0.3 },
+        { label: 'Micro',   data: ROA.micro,   borderColor: '#3a4d3c', borderWidth: 1, pointRadius: 2, tension: 0.3 },
+        empresa_roa !== null ? {
+          label: state.empresa.nombre || 'Empresa',
+          data: YEARS.map((_,i) => i === YEARS.length-1 ? empresa_roa : null),
+          borderColor: '#ffcc44', pointRadius: YEARS.map((_,i) => i === YEARS.length-1 ? 6 : 0),
+          pointBackgroundColor: '#ffcc44', borderWidth: 0,
+        } : null,
+      ].filter(Boolean),
+    },
+    options: { ...CHART_DEFAULTS },
+  });
+  document.getElementById('chart2-meta').textContent = `Empresa: ${fmt(empresa_roa,1)}% vs ${t}: ${fmt(ROA[t] ? ROA[t][ROA[t].length-1] : 0, 1)}%`;
+
+  // Chart 3 — Leverage
+  destroyChart('leverage');
+  charts['leverage'] = new Chart(document.getElementById('chart-leverage'), {
+    type: 'bar',
+    data: {
+      labels: YEARS,
+      datasets: [
+        { label: 'Pequeña',  data: LEVERAGE.pequeña, backgroundColor: 'rgba(77,255,145,0.2)', borderColor: '#4dff91', borderWidth: 1 },
+        { label: 'Mediana',  data: LEVERAGE.mediana, backgroundColor: 'rgba(68,170,255,0.15)', borderColor: '#44aaff', borderWidth: 1 },
+        empresa_lev !== null ? {
+          label: state.empresa.nombre || 'Empresa',
+          data: YEARS.map((_,i) => i === YEARS.length-1 ? empresa_lev : null),
+          backgroundColor: 'rgba(255,204,68,0.4)', borderColor: '#ffcc44', borderWidth: 1,
+        } : null,
+      ].filter(Boolean),
+    },
+    options: { ...CHART_DEFAULTS },
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TABLA SECTORIAL
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderTabla(ratios) {
+  const rows = Object.entries(SECTORES_2023).map(([key, s]) => {
+    const isActive = key === state.sector;
+    const diffEbitda = ratios.ebitda_pct - s.ebitda;
+    const sign = diffEbitda > 0 ? '+' : '';
+    const cls  = diffEbitda > 1 ? 'cell-up' : diffEbitda < -1 ? 'cell-down' : 'cell-neutral';
+    return `
+      <tr style="${isActive ? 'background:var(--bg2)' : ''}">
+        <td style="${isActive ? 'color:var(--green)' : ''}">${isActive ? '▶ ' : ''}${s.label}</td>
+        <td>${fmt(s.ebitda,1)}%</td>
+        <td>${fmt(s.roa,1)}%</td>
+        <td>${fmt(s.roe,1)}%</td>
+        <td>${fmt(s.leverage,1)}x</td>
+        <td class="${cls}">${isActive ? sign + fmt(diffEbitda,1) + '%' : '—'}</td>
+      </tr>`;
+  }).join('');
+  document.getElementById('tabla-body').innerHTML = rows;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SECTOR NAV
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderSectorNav() {
+  document.getElementById('sector-nav').innerHTML = Object.entries(SECTORES_2023).map(([key, s]) => `
+    <button class="sector-btn ${key === state.sector ? 'active' : ''}" onclick="selectSector('${key}')">
+      <span>${s.label}</span>
+      <span class="sector-tag">${fmt(s.ebitda,1)}%</span>
+    </button>`
+  ).join('');
+}
+
+function updateSectorNav() {
+  document.querySelectorAll('.sector-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('onclick').includes(state.sector));
+  });
+}
+
+function selectSector(key) {
+  document.getElementById('inp-sector').value = key;
+  state.sector = key;
+  analizar();
+}
+
+function highlightRatio(name) { /* future: highlight specific chart */ }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function fmt(v, d = 1) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return parseFloat(v).toFixed(d);
+}
+
+function colorVsRef(val, ref, inverse) {
+  if (!val || !ref) return 'blue';
+  const better = inverse ? val < ref * 0.95 : val > ref * 1.05;
+  const worse  = inverse ? val > ref * 1.05 : val < ref * 0.95;
+  return better ? 'green' : worse ? 'red' : 'amber';
+}
+</script>
+</body>
+</html>
